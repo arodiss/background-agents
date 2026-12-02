@@ -366,3 +366,64 @@ export interface AnalyticsDashboardResponse {
   spend: AnalyticsSpendResponse;
   reliability: AnalyticsReliabilityResponse;
 }
+
+// ─── Derived figures ─────────────────────────────────────────────────────────
+//
+// What the Cost and Reliability tabs compute from a dashboard, shared so the web
+// app and the MCP tools report the same numbers.
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Every UTC day the window touches, oldest first. The API omits days without
+ * activity, so series built on these dates plot quiet days as zero.
+ */
+export function getAnalyticsWindowDates(
+  window: Pick<AnalyticsDashboardResponse["window"], "startAt" | "endAt">
+): string[] {
+  const dates: string[] = [];
+  const lastDay = Math.floor((window.endAt - 1) / DAY_MS);
+  for (let day = Math.floor(window.startAt / DAY_MS); day <= lastDay; day++) {
+    dates.push(new Date(day * DAY_MS).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+/** Spend booked on one day, across every source. */
+export function getDailySpendTotal(point: AnalyticsDailySpendPoint): number {
+  return Object.values(point.sources).reduce((sum, cost) => sum + (cost ?? 0), 0);
+}
+
+export const RUN_RATE_DAYS = 7;
+export const RUN_RATE_PERIOD_DAYS = 30;
+
+/**
+ * Monthly spend projected from the last RUN_RATE_DAYS complete UTC days of the window; the day
+ * the window ends in is still accruing, so it is left out.
+ */
+export function getMonthlySpendRunRate(dashboard: {
+  window: Pick<AnalyticsDashboardResponse["window"], "startAt" | "endAt">;
+  spend: Pick<AnalyticsSpendResponse, "daily">;
+}): number {
+  const today = new Date(dashboard.window.endAt).toISOString().slice(0, 10);
+  const byDate = new Map(
+    dashboard.spend.daily.map((point) => [point.date, getDailySpendTotal(point)])
+  );
+  const completeDays = getAnalyticsWindowDates(dashboard.window)
+    .filter((date) => date < today)
+    .slice(-RUN_RATE_DAYS);
+  const spend = completeDays.reduce((sum, date) => sum + (byDate.get(date) ?? 0), 0);
+  return completeDays.length > 0 ? (spend / completeDays.length) * RUN_RATE_PERIOD_DAYS : 0;
+}
+
+/** Change in spend against the previous window, as a fraction; null without previous spend. */
+export function getSpendChange(
+  entry: Pick<AnalyticsSpendSourceEntry, "cost" | "previousCost">
+): number | null {
+  return entry.previousCost > 0 ? (entry.cost - entry.previousCost) / entry.previousCost : null;
+}
+
+/** Failed turns over turns; null when there were no turns to fail. */
+export function getTurnErrorRate(outcomes: AnalyticsTurnOutcomes): number | null {
+  return outcomes.turns > 0 ? outcomes.failedTurns / outcomes.turns : null;
+}
