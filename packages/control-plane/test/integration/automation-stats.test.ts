@@ -272,4 +272,26 @@ describe("GET /automations/:id/stats (real D1)", () => {
     );
     expect(costs).toEqual({ "run-root": 2, "run-sessionless": null });
   });
+
+  it("leaves sub-sessions the viewer cannot read out of a run's cost", async () => {
+    await seedSession("s-root", { automationId: AUTOMATION_ID, totalCost: 1.25 });
+    await seedSession("s-sub-private", {
+      parentSessionId: "s-root",
+      userId: OTHER_USER,
+      visibility: "private",
+      totalCost: 0.75,
+    });
+    await seedAutomationRun("run-root", "completed", "s-root");
+
+    const costFor = async (userId: string) => {
+      const res = await serviceFetch(`https://cp.test/automations/${AUTOMATION_ID}/runs/run-root`, {
+        as: { userId, role: "member" },
+      });
+      expect(res.status).toBe(200);
+      return (await res.json<{ run: { sessionCost: number | null } }>()).run.sessionCost;
+    };
+
+    expect(await costFor(OWNER)).toBe(1.25);
+    expect(await costFor(OTHER_USER)).toBe(2);
+  });
 });

@@ -3,7 +3,8 @@
  *
  * Run counts come from `automation_runs` and are not filtered by session visibility, like the
  * run history beside them. Spend and pull requests are read through the sessions the viewer may
- * read, with sub-sessions rolled up to the run session at their root, as in Analytics.
+ * read, with sub-sessions rolled up to the run session at their root, as in Analytics. Run
+ * History's per-run cost is read the same way.
  */
 
 import type { SessionViewer } from "@open-inspect/shared";
@@ -14,6 +15,7 @@ import type {
 import { z } from "zod";
 import type { TeamsEnforcementMode } from "../authorization/teams-enforcement";
 import { parseRows } from "./analytics-store";
+import { MAX_D1_QUERY_PARAMETERS } from "./query-limits";
 import { visibleSessionsPredicate } from "./session-visibility";
 import { getSpendWindowDays } from "./spend-analytics-store";
 import type { SqlDatabase } from "./sql-database";
@@ -35,6 +37,8 @@ const dailyRowSchema = z.object({
 });
 
 const mergedRowSchema = z.object({ merged: z.number() });
+
+const runSessionCostRowSchema = z.object({ root_session_id: z.string(), cost: z.number() });
 
 /**
  * Each session the automation's runs used, once. A session that several runs continued (Slack
@@ -125,5 +129,37 @@ export class AutomationStatsStore {
         })
       ),
     };
+  }
+
+  /**
+   * Each run session's cost with the sub-sessions the viewer may read rolled up to it, keyed by
+   * run session. The run sessions themselves were already admitted, so their own cost always
+   * counts. Served by idx_sessions_root_updated.
+   */
+  async getRunSessionCosts(sessionIds: readonly string[]): Promise<Map<string, number>> {
+    const costs = new Map<string, number>();
+    const visible = visibleSessionsPredicate("c", this.viewer, { mode: this.mode });
+    const idsPerQuery = MAX_D1_QUERY_PARAMETERS - visible.params.length;
+    for (let offset = 0; offset < sessionIds.length; offset += idsPerQuery) {
+      const ids = sessionIds.slice(offset, offset + idsPerQuery);
+      const result = await this.db
+        .prepare(
+          `SELECT c.root_session_id, SUM(c.total_cost) AS cost
+           FROM sessions c
+           WHERE c.root_session_id IN (${ids.map(() => "?").join(", ")})
+             AND (c.id = c.root_session_id OR ${visible.sql})
+           GROUP BY c.root_session_id`
+        )
+        .bind(...ids, ...visible.params)
+        .all();
+      for (const row of parseRows(
+        result.results,
+        runSessionCostRowSchema,
+        "automation run session cost"
+      )) {
+        costs.set(row.root_session_id, row.cost);
+      }
+    }
+    return costs;
   }
 }

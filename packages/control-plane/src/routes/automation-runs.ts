@@ -83,9 +83,28 @@ async function readableRunSessionIds(
   return readable;
 }
 
-/** Hide a run's linked-session details unless its session is readable. */
-function redactRunSession(run: AutomationRun, readable: ReadonlySet<string>): AutomationRun {
-  if (run.sessionId && readable.has(run.sessionId)) return run;
+/** The cost of each readable run session, counting only the sub-sessions the viewer may read. */
+function readableRunSessionCosts(
+  ctx: RequestContext,
+  env: Env,
+  readable: ReadonlySet<string>
+): Promise<ReadonlyMap<string, number>> {
+  return new AutomationStatsStore(
+    ctx.db,
+    admittedAutomation(ctx).viewer,
+    teamsEnforcementMode(ctx, env)
+  ).getRunSessionCosts([...readable]);
+}
+
+/** Hide a run's linked-session details unless its session is readable; add its readable cost. */
+function redactRunSession(
+  run: AutomationRun,
+  readable: ReadonlySet<string>,
+  costs: ReadonlyMap<string, number>
+): AutomationRun {
+  if (run.sessionId && readable.has(run.sessionId)) {
+    return { ...run, sessionCost: costs.get(run.sessionId) ?? null };
+  }
   return { ...run, sessionId: null, sessionTitle: null, artifactSummary: null, sessionCost: null };
 }
 
@@ -107,11 +126,12 @@ async function handleListInvocations(
     result.invocations.flatMap((invocation) => invocation.runs),
     "exclude"
   );
+  const costs = await readableRunSessionCosts(ctx, env, readable);
 
   return json({
     invocations: result.invocations.map((invocation) => ({
       ...invocation,
-      runs: invocation.runs.map((run) => redactRunSession(run, readable)),
+      runs: invocation.runs.map((run) => redactRunSession(run, readable, costs)),
     })),
     total: result.total,
   });
@@ -131,7 +151,8 @@ async function handleGetRun(
 
   const result = toAutomationRun(run);
   const readable = await readableRunSessionIds(ctx, [result], "audit");
-  return json({ run: redactRunSession(result, readable) });
+  const costs = await readableRunSessionCosts(ctx, env, readable);
+  return json({ run: redactRunSession(result, readable, costs) });
 }
 
 /** GET /automations/:id/stats — runs, failures, spend and merged PRs over the last days. */

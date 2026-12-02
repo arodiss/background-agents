@@ -405,8 +405,8 @@ export interface AutomationRun {
   sessionTitle: string | null;
   artifactSummary: string | null;
   /**
-   * What the run's session and its sub-sessions have cost so far, in USD. Null without a
-   * readable session.
+   * What the run's session and the sub-sessions the viewer may read have cost so far, in USD.
+   * Null without a readable session.
    */
   sessionCost: number | null;
   /**

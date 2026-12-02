@@ -50,18 +50,22 @@ const visibleRow = {
   completed_at: 2100,
   created_at: 1001,
 };
-const privateRun = toAutomationRun({
-  ...privateRow,
-  session_title: "Confidential linked session",
-  artifact_summary: null,
-  session_cost: 0,
-});
-const visibleRun = toAutomationRun({
-  ...visibleRow,
-  session_title: "Visible linked session",
-  artifact_summary: null,
-  session_cost: 0,
-});
+const privateRun: AutomationRun = {
+  ...toAutomationRun({
+    ...privateRow,
+    session_title: "Confidential linked session",
+    artifact_summary: null,
+  }),
+  sessionCost: 0,
+};
+const visibleRun: AutomationRun = {
+  ...toAutomationRun({
+    ...visibleRow,
+    session_title: "Visible linked session",
+    artifact_summary: null,
+  }),
+  sessionCost: 0,
+};
 function redacted(run: AutomationRun): AutomationRun {
   return { ...run, sessionId: null, sessionTitle: null, artifactSummary: null, sessionCost: null };
 }

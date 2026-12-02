@@ -47,7 +47,6 @@ const linkedRunRow: EnrichedRunRow = {
   first_prompt_pending: 0,
   session_title: "Confidential session title",
   artifact_summary: "Confidential pull request summary",
-  session_cost: 4.2,
 };
 const privateSession: SessionRow = {
   ...TEST_SESSION_ROW,
