@@ -461,6 +461,15 @@ describe("hosted MCP analytics", () => {
     const costReport = JSON.parse(textOf(cost));
     expect(costReport.window).toMatchObject({ days: 7, scope: "all" });
     expect(costReport.daily).toHaveLength(8);
+    // The spend lands on the day it was booked; every other day of the window is quiet.
+    const yesterday = new Date(Date.now() - MS_PER_DAY).toISOString().slice(0, 10);
+    for (const day of costReport.daily) {
+      expect(day, day.date).toEqual(
+        day.date === yesterday
+          ? { date: yesterday, spend: 4, bySource: { user: 4 } }
+          : { date: day.date, spend: 0, bySource: {} }
+      );
+    }
     // The other user's private session is not counted.
     expect(costReport.totals).toMatchObject({ spend: 4, sessions: 1 });
     expect(costReport.bySource).toEqual([
@@ -479,6 +488,13 @@ describe("hosted MCP analytics", () => {
       turnErrorRate: 0.25,
       failedTurnSpend: 1,
     });
+    for (const day of reliabilityReport.daily) {
+      expect(day, day.date).toMatchObject(
+        day.date === yesterday
+          ? { turns: 4, failedTurns: 1, turnErrorRate: 0.25 }
+          : { turns: 0, failedTurns: 0, turnErrorRate: null }
+      );
+    }
     expect(reliabilityReport.topFailureReasons).toEqual([
       expect.objectContaining({ reason: "Sandbox timed out", failures: 1 }),
     ]);
