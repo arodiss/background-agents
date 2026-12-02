@@ -47,6 +47,7 @@ const linkedRunRow: EnrichedRunRow = {
   first_prompt_pending: 0,
   session_title: "Confidential session title",
   artifact_summary: "Confidential pull request summary",
+  session_cost: 4.2,
 };
 const privateSession: SessionRow = {
   ...TEST_SESSION_ROW,
@@ -93,7 +94,13 @@ describe.each([
     });
 
     expect(res.status).toBe(200);
-    const expectedRun = { ...run, sessionId: null, sessionTitle: null, artifactSummary: null };
+    const expectedRun = {
+      ...run,
+      sessionId: null,
+      sessionTitle: null,
+      artifactSummary: null,
+      sessionCost: null,
+    };
     if (path.endsWith("/invocations")) {
       const body = await res.json<ListAutomationInvocationsResponse>();
       expect(body).toEqual({ invocations: [{ ...invocation, runs: [expectedRun] }], total: 1 });

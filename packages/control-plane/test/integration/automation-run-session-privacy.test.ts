@@ -54,12 +54,17 @@ const privateRun = toAutomationRun({
   ...privateRow,
   session_title: "Confidential linked session",
   artifact_summary: null,
+  session_cost: 0,
 });
 const visibleRun = toAutomationRun({
   ...visibleRow,
   session_title: "Visible linked session",
   artifact_summary: null,
+  session_cost: 0,
 });
+function redacted(run: AutomationRun): AutomationRun {
+  return { ...run, sessionId: null, sessionTitle: null, artifactSummary: null, sessionCost: null };
+}
 function request(suffix: string, init: ServiceRequestInit) {
   return serviceFetch(`https://cp.test/automations/${AUTOMATION_ID}${suffix}`, init);
 }
@@ -79,9 +84,7 @@ async function expectHistory(
   { privateReadable = false, visibleReadable = true } = {}
 ) {
   const runs = [privateRun, visibleRun].map((run, index) =>
-    (index === 0 ? privateReadable : visibleReadable)
-      ? run
-      : { ...run, sessionId: null, sessionTitle: null, artifactSummary: null }
+    (index === 0 ? privateReadable : visibleReadable) ? run : redacted(run)
   );
   const listed = await request("/invocations", init);
   expect(listed.status).toBe(200);
@@ -234,10 +237,7 @@ describe("automation run linked session privacy (real D1)", () => {
       invocations: [
         {
           id: INVOCATION_ID,
-          runs: [
-            { ...privateRun, sessionId: null, sessionTitle: null, artifactSummary: null },
-            visibleRun,
-          ],
+          runs: [redacted(privateRun), visibleRun],
         },
       ],
       total: 1,

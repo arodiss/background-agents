@@ -259,6 +259,8 @@ export interface HeldPromptRow {
 export interface EnrichedRunRow extends AutomationRunRow {
   session_title: string | null;
   artifact_summary: string | null;
+  /** The run session's cost with its sub-sessions; only history reads select it. */
+  session_cost?: number | null;
   /** The invocation's trigger metadata; only `getRunById` selects it. */
   invocation_trigger_metadata?: string | null;
 }
@@ -448,6 +450,7 @@ export function toAutomationRun(row: EnrichedRunRow): AutomationRun {
     createdAt: row.created_at,
     sessionTitle: row.session_title,
     artifactSummary: row.artifact_summary,
+    sessionCost: row.session_cost ?? null,
     repoOwner: row.repo_owner ?? null,
     repoName: row.repo_name ?? null,
     repoId: row.repo_id ?? null,
@@ -495,8 +498,16 @@ const ENRICHED_INVOCATION_SELECT_SQL = `SELECT i.*,
 FROM automation_invocations i
 LEFT JOIN automation_runs r ON r.invocation_id = i.id`;
 
+/**
+ * A run's session cost, with its sub-sessions rolled up to it (a root session is its own
+ * root). Null when the run has no session row. Served by idx_sessions_root_updated.
+ */
+const RUN_SESSION_COST_SQL = `(SELECT SUM(c.total_cost) FROM sessions c
+  WHERE c.root_session_id = r.session_id)`;
+
 /** Child runs shaped as EnrichedRunRow; callers append WHERE … ORDER BY. */
-const INVOCATION_CHILD_RUN_SELECT_SQL = `SELECT r.*, s.title AS session_title, NULL AS artifact_summary
+const INVOCATION_CHILD_RUN_SELECT_SQL = `SELECT r.*, s.title AS session_title, NULL AS artifact_summary,
+  ${RUN_SESSION_COST_SQL} AS session_cost
 FROM automation_runs r
 LEFT JOIN sessions s ON r.session_id = s.id`;
 
@@ -1473,6 +1484,7 @@ export class AutomationStore {
            r.*,
            s.title as session_title,
            NULL as artifact_summary,
+           ${RUN_SESSION_COST_SQL} AS session_cost,
            i.trigger_metadata as invocation_trigger_metadata
          FROM automation_runs r
          LEFT JOIN sessions s ON r.session_id = s.id

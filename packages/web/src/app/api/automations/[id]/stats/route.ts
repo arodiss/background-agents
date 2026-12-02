@@ -1,0 +1,16 @@
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { controlPlaneUserFetch } from "@/lib/control-plane";
+
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  try {
+    const response = await controlPlaneUserFetch(`/automations/${encodeURIComponent(id)}/stats`);
+    const data = await response.json();
+    return NextResponse.json(data, { status: response.status });
+  } catch (error) {
+    console.error("Failed to fetch automation stats:", error);
+    return NextResponse.json({ error: "Failed to fetch automation stats" }, { status: 500 });
+  }
+}

@@ -4,11 +4,15 @@
 
 import { checkSessionAccess } from "@open-inspect/shared";
 import {
+  AUTOMATION_STATS_DAYS,
   MAX_AUTOMATION_INVOCATION_LIST_LIMIT,
   type AutomationRun,
 } from "@open-inspect/shared/types/automations";
 import { auditPrivateSessionBreakGlass } from "../authorization/request-audit";
+import { teamsEnforcementMode } from "../authorization/session-admission";
+import { AutomationStatsStore } from "../db/automation-stats-store";
 import { AutomationStore, toAutomationRun } from "../db/automation-store";
+import { MS_PER_DAY } from "../db/utc-day";
 import { SessionCollaboratorStore } from "../db/session-collaborators";
 import { SessionIndexStore } from "../db/session-index";
 import { Hono } from "hono";
@@ -17,7 +21,7 @@ import type { ControlPlaneHonoEnv } from "../routing/hono-env";
 import { type RequestContext, json, error } from "./shared";
 import type { Env } from "../types";
 import { z } from "zod";
-import { admittedAutomation, AUTOMATION_READ } from "./automation-shared";
+import { admittedAutomation, AUTOMATION_PAGE_READ, AUTOMATION_READ } from "./automation-shared";
 import { parseQuery } from "./query";
 
 export const DEFAULT_INVOCATION_LIST_LIMIT = 20;
@@ -82,7 +86,7 @@ async function readableRunSessionIds(
 /** Hide a run's linked-session details unless its session is readable. */
 function redactRunSession(run: AutomationRun, readable: ReadonlySet<string>): AutomationRun {
   if (run.sessionId && readable.has(run.sessionId)) return run;
-  return { ...run, sessionId: null, sessionTitle: null, artifactSummary: null };
+  return { ...run, sessionId: null, sessionTitle: null, artifactSummary: null, sessionCost: null };
 }
 
 /** GET /automations/:id/invocations — one row per firing; `total` counts invocations. */
@@ -130,10 +134,35 @@ async function handleGetRun(
   return json({ run: redactRunSession(result, readable) });
 }
 
+/** GET /automations/:id/stats — runs, failures, spend and merged PRs over the last days. */
+async function handleGetStats(
+  _request: Request,
+  env: Env,
+  params: { id: string },
+  ctx: RequestContext
+): Promise<Response> {
+  const endAt = Date.now();
+  const store = new AutomationStatsStore(
+    ctx.db,
+    admittedAutomation(ctx).viewer,
+    teamsEnforcementMode(ctx, env)
+  );
+  return json(
+    await store.get(params.id, {
+      days: AUTOMATION_STATS_DAYS,
+      startAt: endAt - AUTOMATION_STATS_DAYS * MS_PER_DAY,
+      endAt,
+    })
+  );
+}
+
 export const automationRunRoutes = new Hono<ControlPlaneHonoEnv>();
 
 automationRunRoutes.get("/automations/:id/invocations", AUTOMATION_READ, (c) =>
   dispatch(c, handleListInvocations)
+);
+automationRunRoutes.get("/automations/:id/stats", AUTOMATION_PAGE_READ, (c) =>
+  dispatch(c, handleGetStats)
 );
 automationRunRoutes.get("/automations/:id/runs/:runId", AUTOMATION_READ, (c) =>
   dispatch(c, handleGetRun)
