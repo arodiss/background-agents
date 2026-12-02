@@ -460,10 +460,13 @@ describe("hosted MCP analytics", () => {
     expect(cost.isError).toBeFalsy();
     const costReport = JSON.parse(textOf(cost));
     expect(costReport.window).toMatchObject({ days: 7, scope: "all" });
-    expect(costReport.daily).toHaveLength(8);
+    // Every UTC day the window touches: it ends now and starts seven days earlier.
+    const windowDates = Array.from({ length: 8 }, (_, i) =>
+      new Date(Date.now() - (7 - i) * MS_PER_DAY).toISOString().slice(0, 10)
+    );
+    expect(costReport.daily.map((day: { date: string }) => day.date)).toEqual(windowDates);
     // The spend lands on the day it was booked; every other day of the window is quiet.
-    const yesterday = new Date(Date.now() - MS_PER_DAY).toISOString().slice(0, 10);
-    expect(costReport.daily.map((day: { date: string }) => day.date)).toContain(yesterday);
+    const yesterday = windowDates[6];
     for (const day of costReport.daily) {
       expect(day, day.date).toEqual(
         day.date === yesterday
@@ -489,10 +492,7 @@ describe("hosted MCP analytics", () => {
       turnErrorRate: 0.25,
       failedTurnSpend: 1,
     });
-    // The same window's days as the cost report, the seeded day among them.
-    expect(reliabilityReport.daily.map((day: { date: string }) => day.date)).toEqual(
-      costReport.daily.map((day: { date: string }) => day.date)
-    );
+    expect(reliabilityReport.daily.map((day: { date: string }) => day.date)).toEqual(windowDates);
     for (const day of reliabilityReport.daily) {
       expect(day, day.date).toMatchObject(
         day.date === yesterday
