@@ -20,7 +20,7 @@ import type { SqlDatabase } from "./sql-database";
 import { MS_PER_DAY, utcDateFromDayIndex } from "./utc-day";
 
 /** Run statuses counted as failures; skipped runs are counted on their own. */
-export const FAILED_RUN_STATUSES_SQL = "('failed', 'unauthorized')";
+const FAILED_RUN_STATUSES_SQL = "('failed', 'unauthorized')";
 
 const runCountsRowSchema = z.object({
   runs: z.number(),
@@ -48,8 +48,6 @@ const RUN_SESSIONS_CTE = `run_sessions AS (
   GROUP BY session_id
 )`;
 
-export type AutomationStatsWindow = AutomationStatsResponse["window"];
-
 export class AutomationStatsStore {
   constructor(
     private readonly db: SqlDatabase,
@@ -58,7 +56,10 @@ export class AutomationStatsStore {
   ) {}
 
   /** Everything is bounded by the whole UTC days the window touches, as in Analytics. */
-  async get(automationId: string, window: AutomationStatsWindow): Promise<AutomationStatsResponse> {
+  async get(
+    automationId: string,
+    window: AutomationStatsResponse["window"]
+  ): Promise<AutomationStatsResponse> {
     const { firstDay, lastDay } = getSpendWindowDays(window);
     const windowStart = firstDay * MS_PER_DAY;
     const windowEnd = (lastDay + 1) * MS_PER_DAY;

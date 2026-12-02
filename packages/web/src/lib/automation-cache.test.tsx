@@ -375,7 +375,7 @@ describe("automation cache invalidation", () => {
     };
     const statsKey = "/api/automations/auto-1/stats";
     const loadedStats: AutomationStatsResponse = {
-      window: { days: 30, startAt: 0, endAt: 30 * 86_400_000 },
+      window: { startAt: 0, endAt: 30 * 86_400_000 },
       runs: 0,
       failedRuns: 0,
       skippedRuns: 1,

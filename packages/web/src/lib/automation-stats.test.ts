@@ -12,7 +12,7 @@ const START_AT = Date.UTC(2026, 10, 1, 12);
 function stats(overrides: Partial<AutomationStatsResponse> = {}): AutomationStatsResponse {
   return {
     // The dates come from startAt and endAt: two days from noon touch three UTC days.
-    window: { days: 7, startAt: START_AT, endAt: START_AT + 2 * DAY_MS },
+    window: { startAt: START_AT, endAt: START_AT + 2 * DAY_MS },
     runs: 4,
     failedRuns: 1,
     skippedRuns: 0,

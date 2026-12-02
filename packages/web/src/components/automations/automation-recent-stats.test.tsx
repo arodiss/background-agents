@@ -19,7 +19,7 @@ const END_AT = Date.UTC(2026, 10, 25, 12);
 
 function stats(overrides: Partial<AutomationStatsResponse> = {}): AutomationStatsResponse {
   return {
-    window: { days: 30, startAt: END_AT - 30 * 86_400_000, endAt: END_AT },
+    window: { startAt: END_AT - 30 * 86_400_000, endAt: END_AT },
     runs: 40,
     failedRuns: 3,
     skippedRuns: 2,

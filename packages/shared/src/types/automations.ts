@@ -477,7 +477,7 @@ export interface AutomationStatsDay {
 
 /** `GET /automations/:id/stats` response: the automation's last {@link AUTOMATION_STATS_DAYS} days. */
 export interface AutomationStatsResponse {
-  window: { days: AnalyticsDays; startAt: number; endAt: number };
+  window: { startAt: number; endAt: number };
   /** Runs started in the window; skipped runs are counted separately. */
   runs: number;
   /** Runs that failed or were denied authorization. */

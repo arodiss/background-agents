@@ -190,7 +190,7 @@ describe("GET /automations/:id/stats (real D1)", () => {
 
     expect(res.status).toBe(200);
     const body = await res.json<AutomationStatsResponse>();
-    expect(body.window.days).toBe(30);
+    expect(body.window.endAt - body.window.startAt).toBe(30 * MS_PER_DAY);
     expect(body).toMatchObject({
       runs: 4,
       failedRuns: 2,

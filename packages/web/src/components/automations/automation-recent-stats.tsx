@@ -39,7 +39,7 @@ const OUTCOMES = [
  * The Cost tab lists each automation as its own row. Analytics has no per-automation filter,
  * so this opens the closest view: automation spend over the same number of days.
  */
-export const AUTOMATION_ANALYTICS_HREF = `/analytics?${buildAnalyticsSearch(new URLSearchParams(), {
+const AUTOMATION_ANALYTICS_HREF = `/analytics?${buildAnalyticsSearch(new URLSearchParams(), {
   tab: "cost",
   scope: "automation",
   days: AUTOMATION_STATS_DAYS,
@@ -148,7 +148,7 @@ function RecentStatsSkeleton() {
   return (
     <div
       role="status"
-      aria-label="Loading the last 30 days"
+      aria-label={`Loading the last ${AUTOMATION_STATS_DAYS} days`}
       className="animate-pulse motion-reduce:animate-none space-y-4"
     >
       <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
@@ -202,7 +202,7 @@ export function AutomationRecentStats({
             <Kpi
               label="Failed"
               value={formatAnalyticsErrorRate(getAutomationFailedRunRate(stats))}
-              detail={`${formatAnalyticsCount(stats.failedRuns)} runs`}
+              detail={`${formatAnalyticsCount(stats.failedRuns)} ${stats.failedRuns === 1 ? "run" : "runs"}`}
             />
             <Kpi label="Skipped" value={formatAnalyticsCount(stats.skippedRuns)} />
             <Kpi label="Spend" value={formatAnalyticsCost(spend)} />

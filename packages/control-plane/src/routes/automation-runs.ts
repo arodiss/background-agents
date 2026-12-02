@@ -149,7 +149,6 @@ async function handleGetStats(
   );
   return json(
     await store.get(params.id, {
-      days: AUTOMATION_STATS_DAYS,
       startAt: endAt - AUTOMATION_STATS_DAYS * MS_PER_DAY,
       endAt,
     })

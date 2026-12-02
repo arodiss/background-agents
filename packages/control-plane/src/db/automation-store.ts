@@ -259,7 +259,7 @@ export interface HeldPromptRow {
 export interface EnrichedRunRow extends AutomationRunRow {
   session_title: string | null;
   artifact_summary: string | null;
-  /** The run session's cost with its sub-sessions; only history reads select it. */
+  /** The run session's cost with its sub-sessions; only run reads select it. */
   session_cost?: number | null;
   /** The invocation's trigger metadata; only `getRunById` selects it. */
   invocation_trigger_metadata?: string | null;
