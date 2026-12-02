@@ -427,3 +427,58 @@ export function getSpendChange(
 export function getTurnErrorRate(outcomes: AnalyticsTurnOutcomes): number | null {
   return outcomes.turns > 0 ? outcomes.failedTurns / outcomes.turns : null;
 }
+
+/** Spend booked on the window's days, the same basis as the per-day turn rows. */
+export function getWindowSpend(dashboard: {
+  spend: Pick<AnalyticsSpendResponse, "daily">;
+}): number {
+  return dashboard.spend.daily.reduce((sum, point) => sum + getDailySpendTotal(point), 0);
+}
+
+/** Share of sessions billed through a subscription; null without sessions. */
+export function getSubscriptionShare(
+  providerEntries: readonly Pick<AnalyticsBreakdownEntry, "sessions" | "subscriptionSessions">[]
+): number | null {
+  const sessions = providerEntries.reduce((sum, entry) => sum + entry.sessions, 0);
+  const subscribed = providerEntries.reduce(
+    (sum, entry) => sum + (entry.subscriptionSessions ?? 0),
+    0
+  );
+  return sessions > 0 ? subscribed / sessions : null;
+}
+
+export function getSourceRowKey(entry: { source: string; automationId?: string | null }): string {
+  return entry.source === "automation"
+    ? `automation:${entry.automationId ?? "deleted"}`
+    : entry.source;
+}
+
+export type AnalyticsFailedTurnTotals = AnalyticsTurnOutcomes & { failedCost: number };
+
+export function getReliabilityTotals(dashboard: {
+  reliability: { sources: readonly AnalyticsFailedTurnTotals[] };
+}): AnalyticsFailedTurnTotals {
+  return dashboard.reliability.sources.reduce(
+    (totals, entry) => ({
+      turns: totals.turns + entry.turns,
+      failedTurns: totals.failedTurns + entry.failedTurns,
+      failedCost: totals.failedCost + entry.failedCost,
+    }),
+    { turns: 0, failedTurns: 0, failedCost: 0 }
+  );
+}
+
+/** Percentage points the error rate moved since the previous window; null without turns in both. */
+export function getErrorRateChange(
+  entry: AnalyticsTurnOutcomes & { previous: AnalyticsTurnOutcomes }
+): number | null {
+  const current = getTurnErrorRate(entry);
+  const previous = getTurnErrorRate(entry.previous);
+  return current === null || previous === null ? null : current - previous;
+}
+
+export function getAutomationRunFailureRate(
+  outcomes: AnalyticsAutomationRunOutcomes
+): number | null {
+  return outcomes.runs > 0 ? outcomes.failed / outcomes.runs : null;
+}

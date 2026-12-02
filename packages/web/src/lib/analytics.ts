@@ -13,18 +13,23 @@ import {
   type AnalyticsReliabilitySourceEntry,
   type AnalyticsSourceRowKey,
   type AnalyticsSpendSource,
-  type AnalyticsTurnOutcomes,
   getAnalyticsWindowDates,
-  getDailySpendTotal,
+  getSourceRowKey,
   getTurnErrorRate,
 } from "@open-inspect/shared/types/analytics";
 import type { SpawnSource } from "@open-inspect/shared/types/sessions";
 
 export {
   getAnalyticsWindowDates,
+  getAutomationRunFailureRate,
+  getErrorRateChange,
   getMonthlySpendRunRate,
+  getReliabilityTotals,
+  getSourceRowKey,
   getSpendChange,
+  getSubscriptionShare,
   getTurnErrorRate,
+  getWindowSpend,
   RUN_RATE_DAYS,
   RUN_RATE_PERIOD_DAYS,
 } from "@open-inspect/shared/types/analytics";
@@ -398,18 +403,6 @@ export function getSessionsBySource(
     .sort((a, b) => b.sessions - a.sessions || a.source.localeCompare(b.source));
 }
 
-/** Share of sessions billed through a connected subscription; their costs are model-price equivalents. */
-export function getSubscriptionShare(
-  providerEntries: readonly AnalyticsBreakdownEntry[]
-): number | null {
-  const sessions = providerEntries.reduce((sum, entry) => sum + entry.sessions, 0);
-  const subscribed = providerEntries.reduce(
-    (sum, entry) => sum + (entry.subscriptionSessions ?? 0),
-    0
-  );
-  return sessions > 0 ? subscribed / sessions : null;
-}
-
 /**
  * The owner every repository key shares, so rows can show just the name. Owners
  * can be nested namespaces, so the name is whatever follows the last slash.
@@ -438,19 +431,8 @@ export function getDailySpendBySource(dashboard: AnalyticsDashboardResponse): Da
   });
 }
 
-/** Spend booked on the window's days, the same basis as the per-day turn rows. */
-export function getWindowSpend(dashboard: AnalyticsDashboardResponse): number {
-  return dashboard.spend.daily.reduce((sum, point) => sum + getDailySpendTotal(point), 0);
-}
-
 export function getDaySpend(day: DailySpend): number {
   return ANALYTICS_SPEND_SOURCES.reduce((sum, source) => sum + day[source], 0);
-}
-
-export function getSourceRowKey(entry: AnalyticsSourceRowKey): string {
-  return entry.source === "automation"
-    ? `automation:${entry.automationId ?? "deleted"}`
-    : entry.source;
 }
 
 export function getSpendSourceLabel(entry: AnalyticsSourceRowKey): string {
@@ -478,21 +460,6 @@ export function getDailyErrorRateBySource(dashboard: AnalyticsDashboardResponse)
     }
     return day;
   });
-}
-
-export interface ReliabilityTotals extends AnalyticsTurnOutcomes {
-  failedCost: number;
-}
-
-export function getReliabilityTotals(dashboard: AnalyticsDashboardResponse): ReliabilityTotals {
-  return dashboard.reliability.sources.reduce(
-    (totals, entry) => ({
-      turns: totals.turns + entry.turns,
-      failedTurns: totals.failedTurns + entry.failedTurns,
-      failedCost: totals.failedCost + entry.failedCost,
-    }),
-    { turns: 0, failedTurns: 0, failedCost: 0 }
-  );
 }
 
 /** The reliability row for the same source (or automation) as a spend row. */

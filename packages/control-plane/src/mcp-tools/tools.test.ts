@@ -1291,8 +1291,8 @@ describe("analytics tools", () => {
         scope: undefined,
       });
 
-      await expect(tool(name).run(client, { days: 10 })).rejects.toThrow();
-      await expect(tool(name).run(client, { scope: "bots" })).rejects.toThrow();
+      await expect(tool(name).run(client, { days: 10 })).rejects.toThrow(/days/);
+      await expect(tool(name).run(client, { scope: "bots" })).rejects.toThrow(/scope/);
       expect(get).toHaveBeenCalledTimes(1);
     }
   );

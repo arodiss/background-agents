@@ -179,11 +179,11 @@ reads one child run by its id.
 the cursor from a response back to continue. `list_automations` also filters by name (`search`) and
 by target repository (`repo_owner`, `repo_name`, either alone).
 
-`get_cost_analytics` and `get_reliability_analytics` report what the web dashboard's Analytics Cost
-and Reliability tabs show: spend per day and by source with a monthly run rate, and turn error rate
-per day and by source with the top failure reasons and latest failed turns. Both take `days` (7, 14,
-30, or 90) and `scope` (`human`, `agent`, `automation`, or `all`), defaulting as the dashboard does,
-and count only sessions the token's owner can see.
+`get_cost_analytics` and `get_reliability_analytics` report from the web dashboard's Analytics Cost
+and Reliability tabs: spend per day and by source with a monthly run rate, and turn error rate per
+day and by source with the top failure reasons and latest failed turns. Both take `days` (7, 14, 30,
+or 90) and `scope` (`human`, `agent`, `automation`, or `all`), defaulting as the dashboard does, and
+count only sessions the token's owner can see.
 
 ### Session writes
 

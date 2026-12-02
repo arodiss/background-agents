@@ -1178,7 +1178,7 @@ export const TOOLS: ToolDefinition[] = [
     title: "Read cost analytics",
     readOnly: true,
     description:
-      "Read what Open-Inspect sessions cost over a window, as the Analytics Cost tab shows it: " +
+      "Read what Open-Inspect sessions cost over a window, from the Analytics Cost tab: " +
       "total spend and spend per session, a monthly run rate, cache hit ratio, tokens, spend " +
       "per UTC day by source, and a by-source table (runs, spend, share, spend per run, turn " +
       "error rate, and change against the equally long window before). A source is what " +
@@ -1194,8 +1194,8 @@ export const TOOLS: ToolDefinition[] = [
     title: "Read reliability analytics",
     readOnly: true,
     description:
-      "Read how often agent turns failed over a window, as the Analytics Reliability tab shows " +
-      "it: turn error rate, spend on failed turns, automation run failure rate, error rate per " +
+      "Read how often agent turns failed over a window, from the Analytics Reliability tab: " +
+      "turn error rate, spend on failed turns, automation run failure rate, error rate per " +
       "UTC day by source, the top failure reasons, a by-source table with the change in error " +
       "rate against the equally long window before, and the latest failed turns with their " +
       "session ids. A turn is one prompt's run; it fails when it ends in an error, including a " +
