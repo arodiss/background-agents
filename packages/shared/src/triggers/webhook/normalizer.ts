@@ -55,10 +55,7 @@ export function resolveJsonPath(path: string, obj: unknown): unknown {
   const keys = path.slice(2).split(".");
   let current: unknown = obj;
   for (const key of keys) {
-    // Own keys only: a payload has no `constructor` or `toString` of its own.
-    if (current == null || typeof current !== "object" || !Object.hasOwn(current, key)) {
-      return undefined;
-    }
+    if (current == null || typeof current !== "object") return undefined;
     current = (current as Record<string, unknown>)[key];
   }
   return current;
