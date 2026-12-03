@@ -107,7 +107,7 @@ jobs:
       # new run and a new approval. The checkout of a pull_request_target head
       # is deliberate, so the unsafe-checkout guard is opted out of here.
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -117,7 +117,7 @@ jobs:
       # No caches: a pull_request_target run saves them under main's scope, so
       # code from a fork could plant a cache that production's workflows restore.
       - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -125,7 +125,7 @@ jobs:
         run: npm ci
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        uses: astral-sh/setup-uv@v7.6.0
         with:
           enable-cache: false
 
@@ -134,7 +134,7 @@ jobs:
         working-directory: packages/modal-infra
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: "~1.17.2"
 

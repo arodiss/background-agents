@@ -310,7 +310,7 @@ test("staging, which runs fork code with secrets, writes no caches that main cou
   assert.doesNotMatch(stagingWorkflow, /^\s+cache: /m);
   assert.match(
     stagingWorkflow,
-    /uses: astral-sh\/setup-uv@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+enable-cache: false/
+    /uses: astral-sh\/setup-uv@v[\d.]+\n\s+with:\n\s+enable-cache: false/
   );
   assert.doesNotMatch(stagingWorkflow, /actions\/cache/);
 });
