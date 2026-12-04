@@ -42,10 +42,12 @@ async def probe() -> None:
         )
         try:
             await client.open()
+            # The session's own default, not a tighter one: on a fresh EC2 volume the
+            # first launch reads the binary from the snapshot, and a probe stricter
+            # than the harness rejects images that sessions would start on.
             await client.request(
                 "initialize",
                 {"clientInfo": {"name": "oi_image_probe", "version": "1"}},
-                timeout_seconds=10,
             )
             await client.notify("initialized", {})
         finally:

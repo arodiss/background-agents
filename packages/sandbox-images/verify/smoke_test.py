@@ -303,7 +303,8 @@ def inspect_image(plan: dict[str, Any], tools: dict[str, Any], *, services: bool
     )
     if installed_runtime != plan["runtimeVersion"]:
         raise RuntimeError("Installed runtime manifest does not match the recipe")
-    probe.run(["python3", "-m", "sandbox_runtime.harness.codex.probe"], timeout_seconds=30)
+    # Room for the probe's launch, its RPC_TIMEOUT_SECONDS handshake and its close.
+    probe.run(["python3", "-m", "sandbox_runtime.harness.codex.probe"], timeout_seconds=60)
     # Offline: a refreshed cache in the build sandbox is not proof it survived capture.
     probe.run(["python3", "-m", "sandbox_runtime.model_catalog", "--check"])
     probe.run(
