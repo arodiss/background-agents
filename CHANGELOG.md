@@ -2,6 +2,11 @@
 
 New features, integrations, and notable improvements to Open-Inspect — newest first.
 
+## December 23, 2026
+
+**Claude Opus 5.6 and Sonnet 5.6.** Adds `anthropic/claude-opus-5-6` and
+`anthropic/claude-sonnet-5-6`. The Claude Agent harness now uses `claude-agent-sdk` 0.2.203.
+
 ## December 21, 2026
 
 **Updated sandbox toolchain.** Prebuilt sandboxes update pinned tools including OpenCode 2.6.6,
