@@ -706,20 +706,114 @@ describe("automations with a token", () => {
     }
   );
 
+  it("edits its owner's automation, but no one else's", async () => {
+    await saveAutomation("auto-own", OWNER);
+    await saveAutomation("auto-other", OTHER);
+    const token = await issueToken(OWNER, ["automations.manage.own", "sessions.create"]);
+
+    const edited = await withToken(token, "/automations/auto-own", {
+      method: "PUT",
+      body: { name: "Renamed" },
+    });
+    expect(edited.status).toBe(200);
+    // Fields the request leaves out keep their values, and the owner still executes it.
+    expect(await new AutomationStore(env.DB).getById("auto-own")).toMatchObject({
+      name: "Renamed",
+      instructions: "Run tests",
+      schedule_cron: "0 9 * * *",
+      user_id: OWNER,
+    });
+
+    await expectRefusal(
+      await withToken(token, "/automations/auto-other", {
+        method: "PUT",
+        body: { name: "Renamed" },
+      }),
+      403,
+      "automation_action_denied"
+    );
+    expect(await new AutomationStore(env.DB).getById("auto-other")).toMatchObject({
+      name: "auto-other",
+    });
+  });
+
   it.each([
-    ["PUT", "/automations/auto-own", { name: "Renamed" }],
+    ["automations.manage.own", ["automations.read", "sessions.create"], "automation_action_denied"],
+    ["sessions.create", ["automations.manage.own"], "permission_required"],
+  ] as const)(
+    "edits nothing when the token lacks %s, though its owner holds it",
+    async (_withheld, grant, code) => {
+      await saveAutomation("auto-own", OWNER);
+      const token = await issueToken(OWNER, [...grant]);
+      await expectRefusal(
+        await withToken(token, "/automations/auto-own", {
+          method: "PUT",
+          body: { instructions: "Do something else" },
+        }),
+        403,
+        code
+      );
+      expect(await new AutomationStore(env.DB).getById("auto-own")).toMatchObject({
+        instructions: "Run tests",
+      });
+    }
+  );
+
+  it.each(["repositories.use", "environments.use"] as const)(
+    "needs %s to edit an automation that keeps such a target",
+    async (permission) => {
+      await saveAutomation("auto-own", OWNER);
+      if (permission === "environments.use") {
+        await seedEnvironment("env_token_edit_target", null);
+        await env.DB.prepare(
+          "INSERT INTO automation_environments (automation_id, environment_id, created_at, updated_at) VALUES (?, ?, 1, 1)"
+        )
+          .bind("auto-own", "env_token_edit_target")
+          .run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO automation_repositories (automation_id, repo_owner, repo_name, repo_id, base_branch, created_at, updated_at) VALUES (?, 'acme', 'web', 1, 'main', 1, 1)"
+        )
+          .bind("auto-own")
+          .run();
+      }
+      const edit = { method: "PUT", body: { instructions: "Do something else" } };
+
+      const withoutUse = await issueToken(OWNER, ["automations.manage.own", "sessions.create"]);
+      const refused = await withToken(withoutUse, "/automations/auto-own", edit);
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toMatchObject({
+        code: "permission_required",
+        permission,
+      });
+      expect(await new AutomationStore(env.DB).getById("auto-own")).toMatchObject({
+        instructions: "Run tests",
+      });
+
+      const withUse = await issueToken(OWNER, [
+        "automations.manage.own",
+        "sessions.create",
+        permission,
+      ]);
+      expect((await withToken(withUse, "/automations/auto-own", edit)).status).toBe(200);
+    }
+  );
+
+  it.each([
+    ["PATCH", "/automations/auto-own", { userId: OTHER }],
     ["DELETE", "/automations/auto-own", undefined],
     ["POST", "/automations/auto-own/pause", undefined],
     ["POST", "/automations/auto-own/resume", undefined],
     ["POST", "/automations/auto-own/regenerate-key", undefined],
   ] as const)(
-    "never rewrites, removes, or pauses an automation: %s %s",
+    "never reassigns, removes, or pauses an automation: %s %s",
     async (method, path, body) => {
       await saveAutomation("auto-own", OWNER);
       const token = await issueToken(OWNER, [
         "automations.read",
         "automations.manage.own",
         "automations.trigger.own",
+        "sessions.create",
       ]);
       await expectRefusal(
         await withToken(token, path, { method, body }),

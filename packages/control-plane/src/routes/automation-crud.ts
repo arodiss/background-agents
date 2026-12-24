@@ -79,6 +79,7 @@ import { getProviderConnections } from "../model-providers/connection-status";
 import {
   AUTOMATION_READ,
   AUTOMATION_MANAGE,
+  AUTOMATION_MANAGE_POLICY,
   admittedAutomation,
   hydrateAutomationResponse,
 } from "./automation-shared";
@@ -741,6 +742,9 @@ async function handleUpdateAutomation(
   // it simply applies from the next invocation.
   const selection = getRepositorySelection(body);
   const environmentSelection = getEnvironmentSelection(body);
+  // Any edit steers what the automation does with the targets it keeps, so a token's grant must
+  // cover those too, as it must to trigger the automation.
+  const isTokenEdit = ctx.principal?.kind === "personal-access-token";
   const repositoryAuthorizationError = await authorizeSessionTarget(ctx, {
     teamId: null,
     repositories:
@@ -749,13 +753,23 @@ async function handleUpdateAutomation(
             owner: repository.repoOwner,
             name: repository.repoName,
           }))
-        : undefined,
+        : isTokenEdit
+          ? (await store.getRepositoriesForAutomation(id)).map((repository) => ({
+              owner: repository.repo_owner,
+              name: repository.repo_name,
+              repoId: repository.repo_id,
+            }))
+          : undefined,
   });
   if (repositoryAuthorizationError) return repositoryAuthorizationError;
   const environmentAuthorizationError = await authorizeSessionTarget(ctx, {
     teamId: null,
     environmentId:
-      environmentSelection.kind === "replace" ? environmentSelection.environmentIds[0] : undefined,
+      environmentSelection.kind === "replace"
+        ? environmentSelection.environmentIds[0]
+        : isTokenEdit
+          ? (await store.getEnvironmentsForAutomation(id))[0]?.environment_id
+          : undefined,
   });
   if (environmentAuthorizationError) return environmentAuthorizationError;
 
@@ -1033,8 +1047,15 @@ automationCrudRoutes.post(
 automationCrudRoutes.get("/automations/:id", AUTOMATION_READ, (c) =>
   dispatch(c, handleGetAutomation)
 );
-automationCrudRoutes.put("/automations/:id", AUTOMATION_MANAGE, (c) =>
-  dispatch(c, handleUpdateAutomation)
+automationCrudRoutes.put(
+  "/automations/:id",
+  admit({
+    ...AUTOMATION_MANAGE_POLICY,
+    // An edit decides what later runs do, so a token needs what creating the automation takes.
+    // Deleting, pausing, reassigning, and rotating keys stay closed to tokens.
+    personalAccessTokens: { accept: true, requires: ["sessions.create"] },
+  }),
+  (c) => dispatch(c, handleUpdateAutomation)
 );
 automationCrudRoutes.delete("/automations/:id", AUTOMATION_MANAGE, (c) =>
   dispatch(c, handleDeleteAutomation)
