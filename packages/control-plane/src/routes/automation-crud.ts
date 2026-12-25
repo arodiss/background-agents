@@ -742,9 +742,6 @@ async function handleUpdateAutomation(
   // it simply applies from the next invocation.
   const selection = getRepositorySelection(body);
   const environmentSelection = getEnvironmentSelection(body);
-  // Any edit steers what the automation does with the targets it keeps, so a token's grant must
-  // cover those too, as it must to trigger the automation.
-  const isTokenEdit = ctx.principal?.kind === "personal-access-token";
   const repositoryAuthorizationError = await authorizeSessionTarget(ctx, {
     teamId: null,
     repositories:
@@ -753,23 +750,13 @@ async function handleUpdateAutomation(
             owner: repository.repoOwner,
             name: repository.repoName,
           }))
-        : isTokenEdit
-          ? (await store.getRepositoriesForAutomation(id)).map((repository) => ({
-              owner: repository.repo_owner,
-              name: repository.repo_name,
-              repoId: repository.repo_id,
-            }))
-          : undefined,
+        : undefined,
   });
   if (repositoryAuthorizationError) return repositoryAuthorizationError;
   const environmentAuthorizationError = await authorizeSessionTarget(ctx, {
     teamId: null,
     environmentId:
-      environmentSelection.kind === "replace"
-        ? environmentSelection.environmentIds[0]
-        : isTokenEdit
-          ? (await store.getEnvironmentsForAutomation(id))[0]?.environment_id
-          : undefined,
+      environmentSelection.kind === "replace" ? environmentSelection.environmentIds[0] : undefined,
   });
   if (environmentAuthorizationError) return environmentAuthorizationError;
 
@@ -1051,9 +1038,14 @@ automationCrudRoutes.put(
   "/automations/:id",
   admit({
     ...AUTOMATION_MANAGE_POLICY,
-    // An edit decides what later runs do, so a token needs what creating the automation takes.
+    // An edit decides what later runs do, so a token needs every permission a run can use. Both
+    // target permissions are required whatever the automation targets now: a concurrent edit may
+    // change its targets before this one is written.
     // Deleting, pausing, reassigning, and rotating keys stay closed to tokens.
-    personalAccessTokens: { accept: true, requires: ["sessions.create"] },
+    personalAccessTokens: {
+      accept: true,
+      requires: ["sessions.create", "repositories.use", "environments.use"],
+    },
   }),
   (c) => dispatch(c, handleUpdateAutomation)
 );

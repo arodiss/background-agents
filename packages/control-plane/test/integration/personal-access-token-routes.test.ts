@@ -579,6 +579,14 @@ describe("prompting a session with a token", () => {
     expect(await queryDO(stub, "SELECT id FROM messages")).toEqual([]);
   });
 });
+/** Everything a token needs to edit its owner's automations. */
+const EDIT_GRANT = [
+  "automations.manage.own",
+  "sessions.create",
+  "repositories.use",
+  "environments.use",
+] as const satisfies readonly PermissionId[];
+
 describe("automations with a token", () => {
   it("reads automations and their runs with automations.read", async () => {
     await saveAutomation("auto-read", OWNER);
@@ -709,7 +717,7 @@ describe("automations with a token", () => {
   it("edits its owner's automation, but no one else's", async () => {
     await saveAutomation("auto-own", OWNER);
     await saveAutomation("auto-other", OTHER);
-    const token = await issueToken(OWNER, ["automations.manage.own", "sessions.create"]);
+    const token = await issueToken(OWNER, [...EDIT_GRANT]);
 
     const edited = await withToken(token, "/automations/auto-own", {
       method: "PUT",
@@ -738,13 +746,18 @@ describe("automations with a token", () => {
   });
 
   it.each([
-    ["automations.manage.own", ["automations.read", "sessions.create"], "automation_action_denied"],
-    ["sessions.create", ["automations.manage.own"], "permission_required"],
+    ["automations.manage.own", "automation_action_denied"],
+    ["sessions.create", "permission_required"],
+    ["repositories.use", "permission_required"],
+    ["environments.use", "permission_required"],
   ] as const)(
     "edits nothing when the token lacks %s, though its owner holds it",
-    async (_withheld, grant, code) => {
+    async (withheld, code) => {
       await saveAutomation("auto-own", OWNER);
-      const token = await issueToken(OWNER, [...grant]);
+      const token = await issueToken(
+        OWNER,
+        EDIT_GRANT.filter((permission) => permission !== withheld)
+      );
       await expectRefusal(
         await withToken(token, "/automations/auto-own", {
           method: "PUT",
@@ -756,46 +769,6 @@ describe("automations with a token", () => {
       expect(await new AutomationStore(env.DB).getById("auto-own")).toMatchObject({
         instructions: "Run tests",
       });
-    }
-  );
-
-  it.each(["repositories.use", "environments.use"] as const)(
-    "needs %s to edit an automation that keeps such a target",
-    async (permission) => {
-      await saveAutomation("auto-own", OWNER);
-      if (permission === "environments.use") {
-        await seedEnvironment("env_token_edit_target", null);
-        await env.DB.prepare(
-          "INSERT INTO automation_environments (automation_id, environment_id, created_at, updated_at) VALUES (?, ?, 1, 1)"
-        )
-          .bind("auto-own", "env_token_edit_target")
-          .run();
-      } else {
-        await env.DB.prepare(
-          "INSERT INTO automation_repositories (automation_id, repo_owner, repo_name, repo_id, base_branch, created_at, updated_at) VALUES (?, 'acme', 'web', 1, 'main', 1, 1)"
-        )
-          .bind("auto-own")
-          .run();
-      }
-      const edit = { method: "PUT", body: { instructions: "Do something else" } };
-
-      const withoutUse = await issueToken(OWNER, ["automations.manage.own", "sessions.create"]);
-      const refused = await withToken(withoutUse, "/automations/auto-own", edit);
-      expect(refused.status).toBe(403);
-      await expect(refused.json()).resolves.toMatchObject({
-        code: "permission_required",
-        permission,
-      });
-      expect(await new AutomationStore(env.DB).getById("auto-own")).toMatchObject({
-        instructions: "Run tests",
-      });
-
-      const withUse = await issueToken(OWNER, [
-        "automations.manage.own",
-        "sessions.create",
-        permission,
-      ]);
-      expect((await withToken(withUse, "/automations/auto-own", edit)).status).toBe(200);
     }
   );
 
@@ -814,6 +787,8 @@ describe("automations with a token", () => {
         "automations.manage.own",
         "automations.trigger.own",
         "sessions.create",
+        "repositories.use",
+        "environments.use",
       ]);
       await expectRefusal(
         await withToken(token, path, { method, body }),
