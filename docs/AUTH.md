@@ -539,10 +539,12 @@ permission as soon as its owner does, and a suspended owner's tokens are refused
   listing sessions and reading their state, events, messages, diffs, and child sessions; creating a
   session and prompting one; stopping, archiving, unarchiving, and renaming one; listing the teams,
   models, repositories, and environments a new session is started from; reading automations, skills,
-  and the analytics dashboard; creating and triggering automations; and importing skills. A session
-  snapshot read with a token never includes sandbox editor, terminal, or tunnel URLs, and sandbox
-  access, deletion, bulk archiving, child session writes, and pull request creation still refuse
-  tokens. A prompt still has the agent act in the sandbox as the session allows.
+  and the analytics dashboard; creating and triggering automations; and importing skills. With
+  `sessions.read` they also cover downloading a session's screenshots and recordings
+  (`GET /sessions/:id/media/:artifactId`), but not uploading media. A session snapshot read with a
+  token never includes sandbox editor, terminal, or tunnel URLs, and sandbox access, deletion, bulk
+  archiving, child session writes, and pull request creation still refuse tokens. A prompt still has
+  the agent act in the sandbox as the session allows.
 - `GET /me/teams` and `GET /model-preferences` require no permission of a browser user, since every
   active user needs them. A token reaches them only with `sessions.create`: the route's token opt-in
   carries that requirement (`personalAccessTokens: { accept: true, requires: [...] }`), which

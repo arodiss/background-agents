@@ -147,6 +147,8 @@ sessionMediaStreamRoutes.get(
     authorization: requireSession("read", {
       actorlessGrants: [{ service: "slack-bot" }],
     }),
+    // Uploading media stays closed to tokens.
+    personalAccessTokens: "accept",
   }),
   (c) => dispatchSession(c, handleMediaGet)
 );

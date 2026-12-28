@@ -6,7 +6,7 @@ import { TEST_MODELS } from "@open-inspect/shared/models";
  * lifecycle and reading its children have their own files.
  */
 
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PermissionId } from "@open-inspect/shared/rbac";
 import { AutomationStore } from "../../src/db/automation-store";
@@ -120,6 +120,7 @@ describe("reading sessions with a token", () => {
       ["GET", `/sessions/${sessionName}/tunnel-urls`],
       ["GET", `/sessions/${sessionName}/sandbox-access`],
       ["POST", `/sessions/${sessionName}/pr`],
+      ["POST", `/sessions/${sessionName}/media`],
       ["DELETE", `/sessions/${sessionName}`],
       ["POST", "/sessions/batch-archive"],
       ["PATCH", `/sessions/${sessionName}/budget`],
@@ -257,6 +258,93 @@ describe("reading one session with a token", () => {
     // A private session its owner cannot see is not found, as it is for a browser session.
     expect((await withToken(token, `/sessions/${sessionName}`)).status).toBe(404);
   });
+});
+
+const PNG_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MP4_BYTES = Uint8Array.from([0x00, 0x00, 0x00, 0x0c, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73]);
+
+/** Store a media artifact and its object, and return the path that downloads it. */
+async function seedMedia(
+  { stub, sessionName }: Awaited<ReturnType<typeof initSession>>,
+  type: "screenshot" | "video",
+  mimeType: string,
+  bytes: Uint8Array
+): Promise<string> {
+  const artifactId = `${type}-1`;
+  const objectKey = `sessions/${sessionName}/media/${artifactId}`;
+  await env.MEDIA_BUCKET.put(objectKey, bytes, { httpMetadata: { contentType: mimeType } });
+  await queryDO(
+    stub,
+    `INSERT INTO artifacts (id, type, url, metadata, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 1, 1)`,
+    artifactId,
+    type,
+    objectKey,
+    JSON.stringify({ objectKey, mimeType })
+  );
+  return `/sessions/${sessionName}/media/${artifactId}`;
+}
+
+describe("downloading a session's media with a token", () => {
+  it("returns a screenshot's exact bytes with sessions.read, and is refused without it", async () => {
+    const path = await seedMedia(
+      await initSession({ userId: OWNER }),
+      "screenshot",
+      "image/png",
+      PNG_BYTES
+    );
+
+    const download = await withToken(await issueToken(OWNER, ["sessions.read"]), path);
+    expect(download.status).toBe(200);
+    expect(download.headers.get("Content-Type")).toBe("image/png");
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(PNG_BYTES);
+
+    await expectRefusal(
+      await withToken(await issueToken(OWNER, ["automations.read"]), path),
+      403,
+      "permission_required"
+    );
+  });
+
+  it("returns a recording, whole or by range", async () => {
+    const path = await seedMedia(
+      await initSession({ userId: OWNER }),
+      "video",
+      "video/mp4",
+      MP4_BYTES
+    );
+    const token = await issueToken(OWNER, ["sessions.read"]);
+
+    const whole = await withToken(token, path);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get("Content-Type")).toBe("video/mp4");
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(MP4_BYTES);
+
+    const part = await SELF.fetch(`${BASE}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Range: "bytes=4-7" },
+    });
+    expect(part.status).toBe(206);
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(MP4_BYTES.slice(4, 8));
+  });
+
+  it.each(["off", "shadow", "on"] as const)(
+    "does not find another member's private session with teams enforcement %s",
+    async (mode) => {
+      const session = await initSession({ userId: OWNER });
+      const path = await seedMedia(session, "screenshot", "image/png", PNG_BYTES);
+      await env.DB.prepare("UPDATE sessions SET visibility = 'private' WHERE id = ?")
+        .bind(session.sessionName)
+        .run();
+
+      const outsider = await issueToken(OTHER, ["sessions.read"]);
+      expect((await withTokenIn(mode, outsider, path)).status).toBe(404);
+
+      // The session's owner still downloads it, so visibility is what hides it.
+      const owner = await withTokenIn(mode, await issueToken(OWNER, ["sessions.read"]), path);
+      expect(owner.status).toBe(200);
+      expect(new Uint8Array(await owner.arrayBuffer())).toEqual(PNG_BYTES);
+    }
+  );
 });
 
 describe("creating a session with a token", () => {

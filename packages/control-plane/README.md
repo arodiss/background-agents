@@ -881,10 +881,12 @@ Two independent checks bound what a token can do, and both must pass:
   its grant or its owner, and loses a permission as soon as its owner does. A suspended owner's
   tokens are refused.
 
-Routes that accept tokens today are the ones the MCP server's tools use. `router.policy.test.ts`
-pins this list, so adding to it is a visible change:
+Most routes that accept tokens today are the ones the MCP server's tools use.
+`router.policy.test.ts` pins the full list, so adding to it is a visible change:
 
 - reading sessions: `GET /sessions` and `/sessions/:id{,/events,/messages,/diff}`
+- downloading a session's screenshots and recordings: `GET /sessions/:id/media/:artifactId`, which
+  no MCP tool uses
 - creating a session (`POST /sessions`) and prompting one (`POST /sessions/:id/prompt`)
 - a session's lifecycle: `POST /sessions/:id/{stop,archive,unarchive}` and
   `PATCH /sessions/:id/title`
