@@ -327,6 +327,28 @@ describe("downloading a session's media with a token", () => {
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(MP4_BYTES.slice(4, 8));
   });
 
+  it("does not serve an object stored outside the session's own media", async () => {
+    const session = await initSession({ userId: OWNER });
+    const path = await seedMedia(session, "screenshot", "image/png", PNG_BYTES);
+    const token = await issueToken(OWNER, ["sessions.read"]);
+    const ownKey = `sessions/${session.sessionName}/media/screenshot-1`;
+
+    for (const objectKey of [
+      "sessions/another-session/media/screenshot-1",
+      `sessions/${session.sessionName}/attachments/screenshot-1`,
+      `sessions/${session.sessionName}/media/../screenshot-1`,
+    ]) {
+      await env.MEDIA_BUCKET.put(objectKey, PNG_BYTES, {
+        httpMetadata: { contentType: "image/png" },
+      });
+      await queryDO(session.stub, "UPDATE artifacts SET url = ?", objectKey);
+      expect((await withToken(token, path)).status).toBe(404);
+    }
+
+    await queryDO(session.stub, "UPDATE artifacts SET url = ?", ownKey);
+    expect((await withToken(token, path)).status).toBe(200);
+  });
+
   it.each(["off", "shadow", "on"] as const)(
     "does not find another member's private session with teams enforcement %s",
     async (mode) => {
