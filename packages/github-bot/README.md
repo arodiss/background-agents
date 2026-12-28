@@ -203,9 +203,10 @@ its re-request button names that App rather than the webhook App; both logins ar
 **Issue Comment:**
 
 1. Check `issue.pull_request` exists — ignore non-PR comments
-2. Check comment body contains `@{GITHUB_BOT_USERNAME}` — ignore if no mention
-3. Check `sender.login` is not `GITHUB_BOT_USERNAME` (case-insensitive) — prevent loops
-4. Strip @mention, post eyes reaction, create session, send comment action prompt
+2. Check comment body is a review command or contains `@{GITHUB_BOT_USERNAME}` — ignore if neither
+3. If it is a review command, whoever sent it, fetch the PR and continue as for a review request
+4. Check `sender.login` is not `GITHUB_BOT_USERNAME` (case-insensitive) — prevent loops
+5. Strip @mention, post eyes reaction, create session, send comment action prompt
 
 **Review Comment:** Same as issue comment, but the prompt additionally includes `filePath`,
 `diffHunk`, and `commentId` for thread-specific context and reply threading.

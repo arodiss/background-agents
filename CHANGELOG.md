@@ -2,6 +2,14 @@
 
 New features, integrations, and notable improvements to Open-Inspect — newest first.
 
+## December 28, 2026
+
+**Review commands with a signature, and from the bot itself.** `/oi-review` and
+`@my-app[bot] review` now start a review when a signature follows them, such as an agent's footer
+below a `---` line. The bot also honours its own review command, so an automation that pushes a
+commit as the App can ask for a fresh review. See
+[GitHub integration](docs/integrations/GITHUB.md#supported-workflows).
+
 ## December 23, 2026
 
 **Claude Opus 5.6 and Sonnet 5.6.** Adds `anthropic/claude-opus-5-6` and
